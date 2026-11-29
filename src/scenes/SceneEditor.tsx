@@ -15,7 +15,8 @@ import { ZonesBoard, type BoardActions } from './ZonesBoard.tsx'
 
 /** GM editor for one scene (SPEC §8.3): header controls + narrative list or zones board. */
 export function SceneEditor({ scene, onDeleted }: { scene: SceneRow; onDeleted: () => void }) {
-  const { session } = useSession()
+  const { session, characters, refresh } = useSession()
+  const sceneNpcs = characters.filter((x) => x.kind === 'npc' && x.scene_id === scene.id).length
   const { store, contents } = useScenes(session.id)
   const spotlight = useSpotlight()
   const c = contents[scene.id]
@@ -101,8 +102,8 @@ export function SceneEditor({ scene, onDeleted }: { scene: SceneRow; onDeleted: 
           <Button variant="ghost" className="text-red-700 dark:text-red-400" onClick={() => setConfirmDelete(true)}>Delete scene…</Button>
         ) : (
           <span className="flex flex-wrap items-center gap-2">
-            <span className="text-sm">Delete “{scene.name}” and everything on it?</span>
-            <Button variant="danger" onClick={async () => { await store.deleteScene(scene.id); onDeleted() }}>Delete</Button>
+            <span className="text-sm">Delete “{scene.name}” and everything on it{sceneNpcs ? `, including its ${sceneNpcs} NPC${sceneNpcs === 1 ? '' : 's'}` : ''}?</span>
+            <Button variant="danger" onClick={async () => { await store.deleteScene(scene.id); await refresh(); onDeleted() }}>Delete</Button>
             <Button variant="secondary" onClick={() => setConfirmDelete(false)}>Keep</Button>
           </span>
         )}
@@ -181,7 +182,7 @@ function TokenPicker({ sceneId, placed, origin, onClose }: { sceneId: string; pl
   const [free, setFree] = useState('')
   const has = (id: string) => placed.some((t) => t.character_id === id)
   const pcs = characters.filter((c) => c.kind === 'pc')
-  const npcs = characters.filter((c) => c.kind === 'npc')
+  const npcs = characters.filter((c) => c.kind === 'npc' && c.scene_id === sceneId)
   const spot = (i: number) => clampToken({ x: origin.x - 90 + (i % 5) * 45, y: origin.y + Math.floor(i / 5) * 55 })
   const add = (list: { character_id: string | null; label: string; color: string | null }[]) => {
     void store.addTokens(sceneId, list.map((t, i) => ({ ...t, ...spot(i) })))

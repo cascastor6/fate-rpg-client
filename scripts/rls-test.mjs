@@ -141,7 +141,9 @@ try {
   expectNoRows(await a2.from('session_members').update({ color: 'pink' }).eq('user_id', a1.uid).select(), 'player cannot change another member\'s colour')
   expectError(await a2.from('session_members').update({ role: 'gm' }).eq('user_id', a2.uid), 'player cannot promote themselves')
   expectError(await a2.rpc('roll_dice', { p_session_id: sa, p_hidden: true }), 'player hidden roll refused', /not_gm/)
-  expectError(await a2.rpc('set_spotlight', { p_session_id: sa, p_character_id: c1, p_block_id: 'b_hc00000001' }), 'player set_spotlight refused', /not_gm/)
+  const ps = await a2.rpc('set_spotlight', { p_session_id: sa, p_character_id: c1, p_block_id: 'b_fight00001' })
+  check(ps.data?.by_role === 'player' && ps.data?.text === 'Fight +3', 'a player can spotlight a row they can see', ps.error?.message)
+  check((await a2.rpc('set_spotlight', { p_session_id: sa })).data === null, 'a player can clear their own highlight')
   expectError(await a2.from('scenes').insert({ session_id: sa, name: 'evil' }), 'player cannot create scenes')
 
   section('Player B (other session) sees nothing of session A')
@@ -161,7 +163,7 @@ try {
   const pool = await gm.from('sessions').select('gm_fate_points').eq('id', sa).single()
   check(pool.data?.gm_fate_points === 0, 'award does not touch the GM pool')
   expectError(await gm.rpc('set_spotlight', { p_session_id: sb, p_character_id: c1, p_block_id: 'b_hc00000001' }),
-    'GM A cannot spotlight in session B', /not_gm/)
+    'GM A cannot spotlight in session B', /not_gm|not_member/)
 
   const npc = (await gm.rpc('create_character', { p_session_id: sa, p_sheet: {
     kind: 'npc', name: 'Thug', template: 'npc', sections: [{ id: 's_aspects', title: 'Aspects' }],
@@ -210,6 +212,18 @@ try {
   await gm.from('characters').update({ visible_to_players: true }).eq('id', tpl)
   expectRows(await a1.from('sheet_blocks').select('id').eq('character_id', tpl), 1, 'player can read an offered template')
   expectNoRows(await a1.from('sheet_blocks').update({ label: 'x' }).eq('character_id', tpl).select(), 'player cannot edit an offered template')
+
+  section('Campaign page')
+  expectError(await a1.rpc('create_character', { p_session_id: sa, p_sheet: { kind: 'campaign', name: 'x', sections: [], blocks: [] } }),
+    'player cannot create the campaign page', /not_gm/)
+  const camp = (await gm.rpc('create_character', { p_session_id: sa, p_sheet: { kind: 'campaign', name: 'Campaign', template: 'blank',
+    sections: [{ id: 's_campaign', title: 'Campaign aspects' }],
+    blocks: [{ id: 'b_camp000001', type: 'aspect', label: 'Current issue', value: 'The Order is Breaking', section: 's_campaign' }] } })).data
+  check(!!camp, 'GM creates the campaign page')
+  expectRows(await a1.from('sheet_blocks').select('id').eq('character_id', camp), 1, 'players can read the campaign page')
+  expectNoRows(await a1.from('sheet_blocks').update({ label: 'x' }).eq('character_id', camp).select(), 'players cannot edit the campaign page')
+  expectError(await gm.rpc('create_character', { p_session_id: sa, p_sheet: { kind: 'campaign', name: 'y', sections: [], blocks: [] } }),
+    'only one campaign page per session', /invalid_input/)
 
   section('Deleting')
   expectNoRows(await a2.from('characters').delete().eq('id', c1).select('id'), 'a player cannot delete another player\'s character')

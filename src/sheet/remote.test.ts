@@ -7,7 +7,7 @@ const blk = (id: string, value: number, version = 1, position = 1): BlockRow =>
   ({ character_id: 'c', id, section_id: 's_x', type: 'skill', label: id, value, props: {}, position, version })
 const sheet = (): SheetData => ({
   character: { id: 'c', session_id: 's', kind: 'pc', owner_id: 'u', name: 'A', template: 'core', fate_points: 3, refresh: 3,
-    visible_to_players: false, position: 0, version: 5 },
+    visible_to_players: false, scene_id: null, position: 0, version: 5 },
   sections: [{ character_id: 'c', id: 's_x', title: 'X', position: 1, version: 1 }],
   blocks: [blk('b_a', 1, 3, 1), blk('b_b', 2, 1, 2)],
 })

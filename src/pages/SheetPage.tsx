@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useDice } from '../dice/useDice.ts'
-import { useSpotlight } from '../gm/spotlight.ts'
+import { canSpotlightBlock, useSpotlight } from '../gm/spotlight.ts'
 import { overlays } from '../ui/overlays.ts'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { friendlyError } from '../lib/errors.ts'
@@ -30,8 +30,12 @@ export default function SheetPageRoute() {
   return <SheetPage key={characterId} characterId={characterId} />
 }
 
-/** A character sheet in play mode (editable or read-only), or edit mode. */
-function SheetPage({ characterId }: { characterId: string }) {
+/**
+ * A character sheet in play mode (editable or read-only), or edit mode. Also used for the
+ * campaign page (kind 'campaign'): `embedded` skips the session header (the GM screen has
+ * its own) and `extra` renders below the sheet.
+ */
+export function SheetPage({ characterId, embedded = false, extra }: { characterId: string; embedded?: boolean; extra?: ReactNode }) {
   const { uid, isGm, session, members, refresh } = useSession()
   const navigate = useNavigate()
   const { snapshot, enqueue } = useSheet(characterId)
@@ -48,11 +52,11 @@ function SheetPage({ characterId }: { characterId: string }) {
   const [tools, setTools] = useState(false)
   const [templates, setTemplates] = useState(false)
 
-  if (snapshot.status === 'loading') return <><SessionHeader tabs={!isGm} /><SheetSkeleton /></>
+  if (snapshot.status === 'loading') return <>{!embedded && <SessionHeader tabs={!isGm} />}<SheetSkeleton /></>
   if (snapshot.status !== 'ready') {
     return (
       <>
-        <SessionHeader tabs back={isGm ? `/s/${session.id}/gm` : `/s/${session.id}/table`} />
+        {!embedded && <SessionHeader tabs back={isGm ? `/s/${session.id}/gm` : `/s/${session.id}/table`} />}
         <main id="main" tabIndex={-1} className="mx-auto max-w-screen-sm px-4 py-6">
           <Notice tone="error">
             {snapshot.status === 'missing' ? 'This character doesn’t exist, or you can’t see it.' : snapshot.message}
@@ -71,8 +75,11 @@ function SheetPage({ characterId }: { characterId: string }) {
   const ownerColor = colorOf(owner?.color)
 
   const isTemplate = c.kind === 'template'
+  const isCampaign = c.kind === 'campaign'
   const subtitle = own
     ? undefined
+    : isCampaign
+      ? (isGm ? 'Campaign page · every player can read it' : undefined)
     : isTemplate
       ? `Template · ${c.visible_to_players ? 'offered to players' : 'draft, only you can see it'}`
       : c.kind === 'npc' ? 'NPC' : owner ? `Played by ${owner.display_name}` : 'No player (orphaned)'
@@ -97,10 +104,10 @@ function SheetPage({ characterId }: { characterId: string }) {
 
   return (
     <>
-      <SessionHeader tabs={!isGm} subtitle={isGm ? 'GM view' : undefined} back={isGm ? `/s/${session.id}/gm` : '/'} />
+      {!embedded && <SessionHeader tabs={!isGm} subtitle={isGm ? 'GM view' : undefined} back={isGm ? `/s/${session.id}/gm` : '/'} />}
       <main id="main" tabIndex={-1} className="mx-auto flex max-w-screen-sm flex-col gap-3 px-3 pt-4 pb-28">
         <div className="flex items-start gap-3 px-1">
-          <span className="mt-1.5 size-4 shrink-0 rounded-full" style={{ background: ownerColor.fill }} aria-hidden="true" />
+          {!isCampaign && <span className="mt-1.5 size-4 shrink-0 rounded-full" style={{ background: ownerColor.fill }} aria-hidden="true" />}
           <div className="min-w-0 flex-1">
             {canEdit ? (
               <button type="button" className="group flex min-h-11 max-w-full items-center gap-2 text-left" onClick={() => setRenaming(true)}>
@@ -172,7 +179,7 @@ function SheetPage({ characterId }: { characterId: string }) {
           )
         )}
 
-        {!canEdit && !isTemplate && <Notice>You’re viewing {owner ? `${owner.display_name}’s` : 'this'} character. It’s read-only for you.</Notice>}
+        {!canEdit && !isTemplate && !isCampaign && <Notice>You’re viewing {owner ? `${owner.display_name}’s` : 'this'} character. It’s read-only for you.</Notice>}
 
         {editing ? (
           <EditSheet data={data} send={enqueue} />
@@ -180,18 +187,21 @@ function SheetPage({ characterId }: { characterId: string }) {
           <SheetView
             data={data}
             canEdit={canEdit}
-            canRoll={canEdit && !isTemplate}
+            canRoll={canEdit && !isTemplate && !isCampaign}
             send={enqueue}
             onRoll={onRoll}
-            spot={isGm && !isTemplate ? {
+            spot={!isTemplate ? {
               isLit: (b) => spotlight.isBlockLit(c.id, b.id),
               toggle: (b) => void spotlight.toggleBlock(c.id, b.id),
-              color: colorOf(members.find((m) => m.user_id === uid)?.color).fill,
+              canSpot: canSpotlightBlock,
+              color: colorOf(members.find((m) => m.user_id === (spotlight.current?.by ?? uid))?.color).fill,
             } : undefined}
           />
         )}
 
-        {!canEdit && (
+        {extra}
+
+        {!canEdit && !isCampaign && (
           <Link to={`/s/${session.id}/table`} className="self-start px-1 text-sm underline underline-offset-4">
             ← Back to the table
           </Link>
@@ -206,7 +216,7 @@ function SheetPage({ characterId }: { characterId: string }) {
         )}
         {editing ? (
           <Button className="flex-1" onClick={() => setEditMode(false)}>Done editing</Button>
-        ) : isTemplate ? (
+        ) : isTemplate || isCampaign ? (
           canEdit && <Button className="flex-1" onClick={() => setEditMode(true)}><IconPencil className="size-4" /> Edit layout</Button>
         ) : canEdit && (
           <Button className="flex-1" onClick={() => dice.store.openDialog(c.id)}>

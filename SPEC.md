@@ -142,13 +142,14 @@ create index on session_members (user_id);
 create table characters (
   id                 uuid primary key default gen_random_uuid(),
   session_id         uuid not null references sessions(id) on delete cascade,
-  kind               text not null default 'pc' check (kind in ('pc','npc','template')),  -- 'template' added in 0006 (§5.7)
+  kind               text not null default 'pc' check (kind in ('pc','npc','template','campaign')),  -- 'template' added in 0006 (§5.7), 'campaign' in 0008 (§8.4)
   owner_id           uuid references auth.users(id) on delete set null,  -- PCs: the player; NPCs: null (owned by the GM role)
   name               text not null default 'Unnamed' check (char_length(name) <= 80),
   template           text not null check (template in ('core','accelerated','condensed','blank','npc')),
   fate_points        int  not null default 3 check (fate_points >= 0),
   refresh            int  not null default 3 check (refresh >= 0),
   visible_to_players boolean not null default false,  -- NPCs only; PCs are always visible to members
+  scene_id           uuid references scenes on delete cascade,  -- NPCs only: its scene; null = a campaign NPC (0010)
   position           double precision not null default 0,  -- NPC roster order
   version            bigint not null default 1,
   created_at         timestamptz not null default now(),
@@ -627,27 +628,28 @@ The GM screen has two tabs: **Players** and **Scenes & NPCs**. The toolbar is sh
 - **Members panel**: invite link, members and roles, kick, assign character, change GM code (new code twice → `change_gm_code`).
 - **Active scene strip**: a compact read-only list of the active scene's aspects with free-invoke −/+, so the GM doesn't have to switch tabs mid-fight.
 
-### 8.2 Spotlight: highlighting an aspect or consequence
-- **GM**: on Players-tab cards, NPC cards and the active scene (narrative list or zone cards), **tapping an aspect or a filled consequence toggles the spotlight**. On cards, editing moves to the pencil or a long-press. A full sheet has a spotlight icon button instead. There is one highlight at a time; tapping another moves it, and tapping it again clears it. A "Clear highlight" chip shows in the toolbar. Empty aspects and consequences can't be highlighted.
+### 8.2 Spotlight: highlighting a row for everyone
+- **Anyone, GM or player**: every row of a sheet you can see (your own, other PCs, the campaign page, NPCs shown to players) has a **★ button** that highlights it for everyone. That's every block type except separators and images; empty aspects, consequences and text can't be highlighted. The pop-up text is built by `set_spotlight`: "Fight +3", "Physical: 1 of 2 boxes ticked", "Ammo: 4/6", "Rope — climbing ×2".
+- **GM extras**: on Players-tab cards, NPC cards and the active scene (narrative list or zone cards), tapping an aspect or a filled consequence toggles the spotlight; on cards, editing moves to the pencil or a long-press. Scene aspects are GM-only. A "Clear highlight" chip shows in the toolbar.
+- There is one highlight at a time; tapping another moves it, and tapping it again clears it. A player can clear only a highlight they set; the GM can clear anyone's. Pressing a row someone else lit re-highlights it as yours. Templates are never highlighted.
 - **Data**: `sessions.spotlight` via `set_spotlight`, delivered through the `sessions` realtime subscription.
   ```json
-  { "kind": "block", "character_id": "8c1e…", "block_id": "b_7f3mqp0ze2", "set_at": "2026-11-25T20:14:03Z", "by": "a91f…" }
+  { "kind": "block", "character_id": "8c1e…", "block_id": "b_7f3mqp0ze2", "block_type": "skill", "text": "Fight +3", "set_at": "2026-11-25T20:14:03Z", "by": "a91f…", "by_name": "Bea", "by_role": "player" }
   { "kind": "scene_aspect", "scene_aspect_id": "3d0a…", "set_at": "2026-11-25T20:15:40Z", "by": "a91f…" }
   ```
   - A spotlight on a hidden NPC's aspect is allowed. Players' pop-ups then show only the aspect text with "An NPC", because they can't read that sheet. `set_spotlight` copies the text into the payload as `text` for that case.
-- **Players: a pop-up**, not scrolling:
-  - A dimmed backdrop and a centred card ringed in the GM's colour.
-  - The header "★ The GM highlights".
+- **Everyone except whoever set it: a pop-up**, not scrolling:
+  - A dimmed backdrop and a centred card ringed in the colour of whoever set it.
+  - The header "★ The GM highlights" or "★ Bea highlights".
   - The text in large type.
-  - A subtitle: "Bea's mild consequence", "Your high concept", "Scene aspect · The Bar", or "An NPC", plus free invokes.
+  - A subtitle: "Bea's mild consequence", "Your high concept", "Aldric's sheet", "Campaign · Current issue", "Scene aspect · The Bar", or "An NPC", plus free invokes.
   - Behaviour:
-    - It closes on tap or OK, or after 8 s. A dismissed highlight (by `set_at`, in localStorage) doesn't pop up again on that device.
-    - If the GM moves the highlight, the pop-up switches to the new item. If it's cleared, the pop-up closes.
-    - It waits for an open bottom sheet or big result view to close first, and never steals focus.
-    - Late joiners see a still-active highlight once.
+    - **A highlight lasts 5 seconds or until interrupted**, timed on each device from when it arrives (so clock drift doesn't matter). The pop-up closes sooner on a tap anywhere, OK, any key, a new highlight (which replaces it), or the highlight being cleared. The ring goes away after the 5 s or when cleared. Pressing ★ again re-highlights.
+    - If the highlight moves, the pop-up switches to the new item. If it's cleared, the pop-up closes.
+    - It waits for an open bottom sheet or big result view to close first (still within the 5 s), and never steals focus.
     - A short vibration plays when the item is your own.
-    - Highlights older than 10 minutes are ignored.
-- **GM devices**: no pop-up. The highlighted item gets a ring in the GM's colour.
+    - A highlight already set when a device loads the session doesn't show there (it would be nearly over anyway).
+- **The person who set it**: no pop-up. On every device the highlighted row gets a ring in the setter's colour for the same 5 s.
 
 ### 8.3 Scenes & NPCs tab
 Layout:
@@ -698,9 +700,14 @@ Layout:
   - **Zones**: the same board at Fit zoom, with pinch/zoom and pan, but nothing draggable.
 - No active scene → the empty state "The GM hasn't shared a scene yet."
 - When the GM switches the active scene, players' Scene tab swaps to it live, refetched on the `sessions` update and the `visibility_changed` event.
+- Below the scene, **People here** lists that scene's NPCs the GM has shown, as read-only cards.
 
-#### 8.3.5 NPC roster
+#### 8.3.5 NPC roster (per scene)
 - NPCs are `characters` with `kind = 'npc'`, owned by the GM role (`owner_id` null), using the **NPC template**: name, aspects, and one or two blank, fillable skills.
+- **Each NPC belongs to one scene, or to the campaign** (`characters.scene_id`, migration `0010_scene_npcs.sql`; null = a campaign NPC). The roster beside the scene editor, headed "NPCs in ‹scene›", lists only that scene's NPCs; **+ New NPC** creates one in that scene. Campaign NPCs are not listed beside scenes and don't appear in them automatically.
+  - **Import from campaign…** copies a campaign NPC (whole sheet, and its shown/hidden state) into the open scene. The copy is the scene's own: its stress and notes don't change the campaign NPC.
+  - Deleting a scene deletes its NPCs (`on delete cascade`); the confirmation says how many. Only NPCs can have a scene, and only one of the same session (`characters_guard`); only the GM can set it.
+  - The board's token picker offers the PCs and that scene's NPCs.
 - **NPC card** (compact, edited in place):
   - The name field.
   - Aspects: tap to edit, tap to spotlight via the star icon. **+ Aspect** adds another.
@@ -711,10 +718,20 @@ Layout:
   - Search by name.
   - **Show to players** toggle (`visible_to_players`, default off) with an eye icon.
   - **Add to scene** places a token on the open zones scene.
-- Visible NPCs appear read-only in players' **Table** tab (§9.1). Hidden NPCs are invisible to players at the database level (§4.3). Their tokens still show the token's own label, which the GM controls.
+- Shown scene NPCs appear read-only on players' **Scene** tab while that scene is live; shown campaign NPCs on the **Campaign** tab. Hidden NPCs are invisible to players at the database level (§4.3). Their tokens still show the token's own label, which the GM controls.
 - NPC rolls: skill rolls follow the open/closed setting and log as "GM · Thug: +1 Fight +2 = Good (+3)", in the GM's colour.
 
 ---
+
+### 8.4 Campaign tab
+- **Who sees it:** a tab every member sees. Players have it next to My sheet / Table / Scene at `/s/:id/campaign`. The GM has it as the third GM-screen tab, at `/s/:id/gm/campaign`, keeping the toolbar.
+- **A blank board of cards.** The page starts empty; the GM adds cards with **+ Add card** and drags them (⠿) into any order. Desktop shows two columns, phones one. Two kinds of card share one ordered list (by `position`):
+  - **Free-form cards**: each is a section of the session's single campaign sheet (`characters.kind = 'campaign'`, migration `0008_campaign.sql`; at most one per session, created with the first card). Presets: Blank card, Campaign aspects (current / impending issue), Place or faction (two aspects + notes), Character card (aspects and a skill, no dice), Notes.
+    - The title is tapped to rename. Blocks are tapped to edit; **+ Aspect**, **+ Skill**, **+ Text** and **+ More…** (any block type: gear, stress, counters, images…) add to the card. The ⋯ menu has Rename, Add a block, Remove blocks (× per row), Reorder blocks (the full layout editor at `/s/:id/c/:campaignId`) and Delete card.
+    - `visible_to_players` is always true (forced by `characters_guard`); only the GM can edit (RLS). Players don't see empty rows. Nothing on it rolls (`roll_dice` refuses).
+  - **NPC cards**: campaign NPCs (`scene_id` null), the same cards as in Scenes & NPCs: rollable skills, 👁 Shown / ◌ Hidden, full sheet. **+ Add card → NPC** creates one already shown. Players see shown ones as read-only cards (name, aspects, skills, full sheet link). To use one in a scene, **Import from campaign…** in that scene's roster (§8.3.5).
+- Anyone can spotlight a row on a card (§8.2); the pop-up reads "Campaign · Current issue".
+- The players' Table tab doesn't list NPCs; it points to the Campaign and Scene tabs.
 
 ## 9. Mobile and PWA
 

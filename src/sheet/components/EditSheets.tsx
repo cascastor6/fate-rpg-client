@@ -204,14 +204,14 @@ export function SheetToolsSheet({ data, send, onClose }: { data: SheetData; send
             <input ref={file} type="file" accept=".json,application/json" className="hidden" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = '' }} />
           </div>
         </section>
-        {isGm && c.kind !== 'template' && (
+        {isGm && c.kind !== 'template' && c.kind !== 'campaign' && (
           <section className="flex flex-col gap-2">
             <h3 className="font-semibold">Make a template</h3>
             <p className="text-sm text-[color:var(--muted)]">Copy this sheet’s layout into a new template players can start from. You can tidy it before offering it.</p>
             <Button variant="secondary" busy={busy} onClick={() => void saveAsTemplate()}>Save a copy as template</Button>
           </section>
         )}
-        {c.kind !== 'template' && <DeleteCharacter data={data} onClose={onClose} />}
+        {c.kind !== 'template' && c.kind !== 'campaign' && <DeleteCharacter data={data} onClose={onClose} />}
         {error && <Notice tone="error">{error}</Notice>}
       </div>
     </BottomSheet>

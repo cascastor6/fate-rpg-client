@@ -102,7 +102,7 @@ function sample(): SheetData {
     ({ character_id: 'c', id, section_id: 's_x', type, label: id, value, props, position: 1, version: 1 })
   return {
     character: { id: 'c', session_id: 's', kind: 'pc', owner_id: 'u', name: 'A', template: 'core', fate_points: 1,
-      refresh: 3, visible_to_players: false, position: 0, version: 1 },
+      refresh: 3, visible_to_players: false, scene_id: null, position: 0, version: 1 },
     sections: [],
     blocks: [
       block('b_skill', 'skill', 2),
@@ -178,5 +178,22 @@ describe('ladder', () => {
     expect(ladderName(9)).toBe('Legendary +1')
     expect(signed(-2)).toBe('−2')
     expect(ladderLabel(5)).toBe('Superb (+5)')
+  })
+})
+
+describe('campaign page cards', () => {
+  it('starts blank, or with a valid first card', async () => {
+    const { buildCampaign, CARD_PRESETS } = await import('../campaign/cards.ts')
+    expect(buildCampaign().sections).toEqual([])
+    for (const p of CARD_PRESETS) {
+      const c = buildCampaign(p)
+      expect(c.kind).toBe('campaign')
+      expect(c.sections.map((s) => s.title)).toEqual([p.title])
+      for (const b of c.blocks) {
+        expect(b.section).toBe(c.sections[0].id)
+        const { value, props, type } = logicalToRowFields(b)
+        expect(blockProblem(type, value, props)).toBeNull()
+      }
+    }
   })
 })

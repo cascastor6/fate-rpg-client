@@ -106,7 +106,10 @@ select t_ok(t_rows($$update public.session_members set color = 'pink' where user
 select t_ok(t_rows($$update public.session_members set color = 'pink' where user_id <> auth.uid()$$) = 0, 'player cannot change another member''s colour');
 select t_err($$update public.session_members set role = 'gm' where user_id = auth.uid()$$, 'permission denied', 'player cannot promote self');
 select t_err($$select public.roll_dice('$$ || :'sa' || $$', p_hidden => true)$$, 'not_gm', 'player hidden roll refused');
-select t_err($$select public.set_spotlight('$$ || :'sa' || $$', '$$ || :'c1' || $$', 'b_hc00000001')$$, 'not_gm', 'player set_spotlight refused');
+select t_ok((public.set_spotlight(:'sa', :'c1', 'b_fight00001')) ->> 'by_role' = 'player', 'a player can spotlight a row on a sheet they can see');
+select t_ok((select spotlight ->> 'text' from sessions where id = :'sa') = 'Fight +4', 'skill rows read like "Fight +4"');
+select t_ok((public.set_spotlight(:'sa', :'c1', 'b_phys000001')) ->> 'text' = 'Physical: 1 of 2 boxes ticked', 'stress rows read like "Physical: 1 of 2 boxes ticked"');
+select t_ok(public.set_spotlight(:'sa') is null, 'a player can clear their own highlight');
 select t_err($$select public.adjust_gm_pool('$$ || :'sa' || $$', 1)$$, 'not_gm', 'player cannot change GM pool');
 select t_err($$insert into public.scenes(session_id,name) values ('$$ || :'sa' || $$','evil')$$, 'row-level security', 'player cannot create scenes');
 select t_ok((select count(*) from scenes where session_id = :'sa') = 1, 'player sees the active scene (Scene 1)');
@@ -145,8 +148,7 @@ insert into scene_aspects(scene_id, zone_id, text) values (:'prep', :'zone', 'Sl
 insert into scene_tokens(scene_id, character_id, label, x, y) values (:'prep', :'npc', 'Thug', 200, 150);
 select t_ok((select count(*) from session_events where kind = 'scene_aspect_added') = 0, 'aspect in a prep scene emits no toast event');
 select t_err($$select public.set_spotlight('$$ || :'sa' || $$', p_scene_aspect_id => '$$ || :'zasp' || $$')$$, 'invalid_spotlight', 'cannot spotlight an aspect in a non-active scene');
-select t_err($$select public.set_spotlight('$$ || :'sb' || $$', '$$ || :'c1' || $$', 'b_hc00000001')$$, 'not_gm', 'GM A cannot spotlight in session B');
-select t_err($$select public.set_spotlight('$$ || :'sa' || $$', '$$ || :'c1' || $$', 'b_phys000001')$$, 'invalid_spotlight', 'cannot spotlight a stress block');
+select t_err($$select public.set_spotlight('$$ || :'sb' || $$', '$$ || :'c1' || $$', 'b_hc00000001')$$, 'not_member', 'GM A cannot spotlight in session B');
 select t_ok((public.set_spotlight(:'sa', :'c1', 'b_hc00000001')) ->> 'text' = 'Knight Errant', 'GM spotlights A1 high concept');
 select public.duplicate_scene(:'prep') is not null as dup;
 select t_ok((select count(*) from scene_aspects a join scenes s on s.id = a.scene_id where s.name = 'Docks (prep) (copy)' and a.zone_id is not null) = 1, 'duplicate_scene copies zone aspects');
@@ -168,6 +170,9 @@ select t_ok((select count(*) from session_events where kind = 'hidden_roll' and 
 select t_ok((select payload ? 'total' or payload ? 'faces' from session_events where kind = 'hidden_roll') = false, 'hidden_roll event has no result');
 select t_ok((select spotlight->>'text' from sessions where id = :'sa') = 'Knight Errant', 'player sees spotlight');
 select t_err($$select public.reveal_roll('$$ || :'hidden_roll' || $$')$$, 'not_gm', 'player cannot reveal');
+select t_err($$select public.set_spotlight('$$ || :'sa' || $$')$$, 'not_gm', 'a player cannot clear the GM''s highlight');
+select t_err($$select public.set_spotlight('$$ || :'sa' || $$', '$$ || :'npc' || $$', 'b_npca000001')$$, 'invalid_spotlight', 'a player cannot spotlight a hidden NPC');
+select t_err($$select public.set_spotlight('$$ || :'sa' || $$', p_scene_aspect_id => '$$ || :'zasp' || $$')$$, 'not_gm', 'scene aspects stay GM-only');
 select t_ok(public.claim_gm('nope not the code') is null, 'claim_gm unknown code returns null');
 select t_ok((select role from session_members where user_id = auth.uid() and session_id = :'sa') = 'player', 'failed claim grants nothing');
 reset role;
@@ -223,6 +228,44 @@ reset role;
 select set_config('request.jwt.claims', :B, false); set role authenticated;
 select t_ok((select count(*) from characters where id = :'tpl') = 0, 'other session cannot see the template');
 reset role;
+
+-- Campaign page (0008)
+select set_config('request.jwt.claims', :A1, false); set role authenticated;
+select t_err($$select public.create_character('$$ || :'sa' || $$', '{"kind":"campaign","name":"x","sections":[],"blocks":[]}')$$, 'not_gm', 'player cannot create the campaign page');
+reset role;
+select set_config('request.jwt.claims', :GM, false); set role authenticated;
+select public.create_character(:'sa', '{"kind":"campaign","name":"Campaign","template":"blank",
+  "sections":[{"id":"s_campaign","title":"Campaign aspects"}],
+  "blocks":[{"id":"b_camp000001","type":"aspect","label":"Current issue","value":"The Order is Breaking","section":"s_campaign"}]}'::jsonb) as camp \gset
+select t_ok((select visible_to_players from characters where id = :'camp'), 'campaign page is created visible to players');
+select t_err($$select public.create_character('$$ || :'sa' || $$', '{"kind":"campaign","name":"y","sections":[],"blocks":[]}')$$, 'invalid_input', 'only one campaign page per session');
+update characters set visible_to_players = false where id = :'camp';
+select t_ok((select visible_to_players from characters where id = :'camp'), 'campaign page cannot be hidden');
+select t_err($$select public.roll_dice('$$ || :'sa' || $$', '$$ || :'camp' || $$')$$, 'not_allowed', 'nothing to roll on the campaign page');
+select t_ok((public.set_spotlight(:'sa', :'camp', 'b_camp000001')) ->> 'character_kind' = 'campaign', 'GM can spotlight a campaign aspect');
+reset role;
+select set_config('request.jwt.claims', :A1, false); set role authenticated;
+select t_ok((select count(*) from sheet_blocks where character_id = :'camp') = 1, 'players can read the campaign page');
+select t_ok(t_rows($$update public.sheet_blocks set value = '"pwned"' where character_id = '$$ || :'camp' || $$'$$) = 0, 'players cannot edit the campaign page');
+reset role;
+select set_config('request.jwt.claims', :B, false); set role authenticated;
+select t_ok((select count(*) from characters where id = :'camp') = 0, 'other sessions cannot see the campaign page');
+reset role;
+
+-- Scene NPCs (0010): an NPC belongs to one scene or the campaign
+insert into scenes(session_id, name) values (:'sb', 'B scene') returning id as bscene \gset
+insert into scenes(session_id, name) values (:'sa', 'Ambush') returning id as ambush \gset
+select set_config('request.jwt.claims', :GM, false); set role authenticated;
+select public.create_character(:'sa', '{"kind":"npc","name":"Ambusher","sections":[],"blocks":[]}'::jsonb) as amb \gset
+select t_ok(t_rows($$update public.characters set scene_id = '$$ || :'ambush' || $$' where id = '$$ || :'amb' || $$'$$) = 1, 'GM puts an NPC in a scene');
+select t_err($$update public.characters set scene_id = '$$ || :'bscene' || $$' where id = '$$ || :'amb' || $$'$$, 'invalid_input', 'not a scene of another session');
+select t_err($$update public.characters set scene_id = '$$ || :'ambush' || $$' where id = '$$ || :'c1' || $$'$$, 'characters_scene_only_npcs', 'only NPCs can belong to a scene');
+reset role;
+select set_config('request.jwt.claims', :A1, false); set role authenticated;
+select t_ok((select scene_id from characters where id = :'amb') = :'ambush'::uuid or not exists (select 1 from characters where id = :'amb'), 'players read scene_id like any column');
+reset role;
+delete from scenes where id = :'ambush';
+select t_ok((select count(*) from characters where id = :'amb') = 0, 'deleting a scene deletes its NPCs');
 
 -- Deleting characters and sessions
 select set_config('request.jwt.claims', :A2, false); set role authenticated;

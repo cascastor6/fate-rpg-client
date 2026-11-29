@@ -65,12 +65,12 @@ export type SectionRow = {
 export type TemplateId = 'core' | 'accelerated' | 'condensed' | 'blank' | 'npc'
 
 /** A row of public.characters. */
-export type CharacterKind = 'pc' | 'npc' | 'template'
+export type CharacterKind = 'pc' | 'npc' | 'template' | 'campaign'
 
 export type CharacterRow = {
   id: string
   session_id: string
-  /** 'template' = a GM-made starting sheet players can pick (SPEC §5.7) */
+  /** 'template' = a GM-made starting sheet players can pick (SPEC §5.7); 'campaign' = the campaign page (SPEC §8.4) */
   kind: CharacterKind
   owner_id: string | null
   name: string
@@ -78,6 +78,8 @@ export type CharacterRow = {
   fate_points: number
   refresh: number
   visible_to_players: boolean
+  /** NPCs only: the scene it belongs to; null = a campaign NPC (SPEC §8.3.5) */
+  scene_id: string | null
   position: number
   version: number
 }
@@ -106,6 +108,6 @@ export type SheetJson = {
   blocks: LogicalBlock[]
 }
 
-export const CHARACTER_COLUMNS = 'id,session_id,kind,owner_id,name,template,fate_points,refresh,visible_to_players,position,version'
+export const CHARACTER_COLUMNS = 'id,session_id,kind,owner_id,name,template,fate_points,refresh,visible_to_players,scene_id,position,version'
 export const BLOCK_COLUMNS = 'character_id,id,section_id,type,label,value,props,position,version'
 export const SECTION_COLUMNS = 'character_id,id,title,position,version'
