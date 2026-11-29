@@ -49,10 +49,9 @@ export default function TablePage() {
           )}
         </Card>
         {npcs.length > 0 && (
-          <Card>
-            <h2 className="text-lg font-semibold">NPCs</h2>
-            <ul className="mt-2 flex flex-col">{npcs.map(row)}</ul>
-          </Card>
+          <p className="px-1 text-sm text-[color:var(--muted)]">
+            NPCs the GM has shown are on the <Link to={`/s/${session.id}/campaign`} className="underline underline-offset-4">Campaign</Link> tab.
+          </p>
         )}
       </main>
     </>

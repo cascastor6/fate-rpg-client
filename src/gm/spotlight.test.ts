@@ -22,3 +22,11 @@ describe('spotlight', () => {
     expect(activeSpotlight(block({ set_at: '2026-11-25T11:49:00Z' }), now)).toBeNull()
   })
 })
+
+describe('campaign spotlight', () => {
+  it('says it is a campaign aspect', () => {
+    const s = { kind: 'block', character_id: 'c', block_id: 'b', block_type: 'aspect', label: 'Current issue', text: 'The Order is Breaking',
+      character_kind: 'campaign', character_name: 'Campaign', set_at: '', by: '' } as const
+    expect(spotlightSubtitle(s, 'u')).toBe('Campaign · Current issue')
+  })
+})

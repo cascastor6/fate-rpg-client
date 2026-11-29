@@ -65,12 +65,12 @@ export type SectionRow = {
 export type TemplateId = 'core' | 'accelerated' | 'condensed' | 'blank' | 'npc'
 
 /** A row of public.characters. */
-export type CharacterKind = 'pc' | 'npc' | 'template'
+export type CharacterKind = 'pc' | 'npc' | 'template' | 'campaign'
 
 export type CharacterRow = {
   id: string
   session_id: string
-  /** 'template' = a GM-made starting sheet players can pick (SPEC §5.7) */
+  /** 'template' = a GM-made starting sheet players can pick (SPEC §5.7); 'campaign' = the campaign page (SPEC §8.4) */
   kind: CharacterKind
   owner_id: string | null
   name: string

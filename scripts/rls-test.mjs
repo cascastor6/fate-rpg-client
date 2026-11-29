@@ -211,6 +211,18 @@ try {
   expectRows(await a1.from('sheet_blocks').select('id').eq('character_id', tpl), 1, 'player can read an offered template')
   expectNoRows(await a1.from('sheet_blocks').update({ label: 'x' }).eq('character_id', tpl).select(), 'player cannot edit an offered template')
 
+  section('Campaign page')
+  expectError(await a1.rpc('create_character', { p_session_id: sa, p_sheet: { kind: 'campaign', name: 'x', sections: [], blocks: [] } }),
+    'player cannot create the campaign page', /not_gm/)
+  const camp = (await gm.rpc('create_character', { p_session_id: sa, p_sheet: { kind: 'campaign', name: 'Campaign', template: 'blank',
+    sections: [{ id: 's_campaign', title: 'Campaign aspects' }],
+    blocks: [{ id: 'b_camp000001', type: 'aspect', label: 'Current issue', value: 'The Order is Breaking', section: 's_campaign' }] } })).data
+  check(!!camp, 'GM creates the campaign page')
+  expectRows(await a1.from('sheet_blocks').select('id').eq('character_id', camp), 1, 'players can read the campaign page')
+  expectNoRows(await a1.from('sheet_blocks').update({ label: 'x' }).eq('character_id', camp).select(), 'players cannot edit the campaign page')
+  expectError(await gm.rpc('create_character', { p_session_id: sa, p_sheet: { kind: 'campaign', name: 'y', sections: [], blocks: [] } }),
+    'only one campaign page per session', /invalid_input/)
+
   section('Deleting')
   expectNoRows(await a2.from('characters').delete().eq('id', c1).select('id'), 'a player cannot delete another player\'s character')
   expectNoRows(await a1.from('sessions').delete().eq('id', sa).select('id'), 'a player cannot delete the session')

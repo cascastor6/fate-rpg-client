@@ -19,6 +19,7 @@ export function activeSpotlight(raw: unknown, now = Date.now()): Spotlight | nul
 export function spotlightSubtitle(s: Spotlight, uid: string): string {
   if (s.kind === 'scene_aspect') return s.zone_title ? `Scene aspect · ${s.zone_title}` : 'Scene aspect'
   const what = `${s.label ? s.label.toLowerCase() : s.block_type}${s.block_type === 'consequence' && !/consequence/i.test(s.label) ? ' consequence' : ''}`
+  if (s.character_kind === 'campaign') return `Campaign · ${s.label || 'aspect'}`
   if (s.character_kind === 'pc' && s.owner_id === uid) return `Your ${what}`
   if (!s.character_name) return 'An NPC'
   return `${s.character_name}’s ${what}`

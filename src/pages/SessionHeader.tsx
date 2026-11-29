@@ -46,6 +46,7 @@ export function SessionHeader({ subtitle, back = '/', tabs = false }: { subtitle
           </NavLink>
           <NavLink to={`/s/${session.id}/table`} className={tab}>Table</NavLink>
           <NavLink to={`/s/${session.id}/scene`} className={tab}>Scene</NavLink>
+          <NavLink to={`/s/${session.id}/campaign`} className={tab}>Campaign</NavLink>
         </nav>
       )}
     </header>

@@ -24,11 +24,18 @@ import { IconPencil } from '../ui/icons.tsx'
 import { Button, Spinner } from '../ui/primitives.tsx'
 import { toast } from '../ui/toast.tsx'
 
-/** NPC roster (SPEC §8.3.5). `boardScene` is the zones scene open in the editor, if any. */
-export function NpcRoster({ boardScene }: { boardScene: SceneRow | null }) {
+/**
+ * NPC roster (SPEC §8.3.5). `boardScene` is the zones scene open in the editor, if any.
+ * In `campaign` mode (the campaign page, SPEC §8.4) it lists only NPCs shown to players,
+ * new NPCs start shown, and hidden ones can be brought onto the page.
+ */
+export function NpcRoster({ boardScene, mode = 'roster' }: { boardScene: SceneRow | null; mode?: 'roster' | 'campaign' }) {
   const { session, characters, refresh } = useSession()
   const [query, setQuery] = useState('')
-  const npcs = characters.filter((c) => c.kind === 'npc')
+  const campaign = mode === 'campaign'
+  const allNpcs = characters.filter((c) => c.kind === 'npc')
+  const npcs = campaign ? allNpcs.filter((c) => c.visible_to_players) : allNpcs
+  const hidden = allNpcs.filter((c) => !c.visible_to_players)
   const shown = npcs.filter((c) => c.name.toLowerCase().includes(query.trim().toLowerCase()))
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
@@ -38,9 +45,19 @@ export function NpcRoster({ boardScene }: { boardScene: SceneRow | null }) {
 
   const create = async () => {
     const sheet = { ...buildTemplate('npc', 'New NPC'), position: positionBetween(npcs.at(-1)?.position, null) }
-    const { error } = await supabase.rpc('create_character', { p_session_id: session.id, p_sheet: sheet })
+    const { data: id, error } = await supabase.rpc('create_character', { p_session_id: session.id, p_sheet: sheet })
+    if (error) return toast(friendlyError(error), 'error')
+    if (campaign) {
+      const { error: e2 } = await supabase.from('characters').update({ visible_to_players: true }).eq('id', id as string)
+      if (e2) toast(friendlyError(e2), 'error')
+    }
+    await refresh()
+  }
+  const showExisting = async (id: string) => {
+    if (!id) return
+    const { error } = await supabase.from('characters').update({ visible_to_players: true }).eq('id', id)
     if (error) toast(friendlyError(error), 'error')
-    else await refresh()
+    await refresh()
   }
   const onDragEnd = async ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id || query) return
@@ -54,14 +71,22 @@ export function NpcRoster({ boardScene }: { boardScene: SceneRow | null }) {
   return (
     <section aria-label="NPCs" className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <h2 className="flex-1 px-1 text-sm font-semibold uppercase tracking-wide text-[color:var(--muted)]">NPCs ({npcs.length})</h2>
+        <h2 className="flex-1 px-1 text-sm font-semibold uppercase tracking-wide text-[color:var(--muted)]">{campaign ? 'People' : 'NPCs'} ({npcs.length})</h2>
         <Button onClick={() => void create()}>+ New NPC</Button>
       </div>
+      {campaign && hidden.length > 0 && (
+        <select value="" onChange={(e) => void showExisting(e.target.value)} aria-label="Show an existing NPC on the campaign page"
+          className="min-h-11 rounded-xl border border-[color:var(--border)] bg-[color:var(--bg)] px-2">
+          <option value="">Show an existing NPC here…</option>
+          {hidden.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      )}
+      {campaign && <p className="px-1 text-sm text-[color:var(--muted)]">Everyone in the session sees these NPCs. Hiding one removes it from this page (it stays in Scenes &amp; NPCs).</p>}
       {npcs.length > 3 && (
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search NPCs…" aria-label="Search NPCs"
           className="min-h-11 rounded-xl border border-[color:var(--border)] bg-[color:var(--bg)] px-3" />
       )}
-      {npcs.length === 0 && <p className="rounded-xl border border-dashed border-[color:var(--border)] p-4 text-center text-sm text-[color:var(--muted)]">No NPCs yet.</p>}
+      {npcs.length === 0 && <p className="rounded-xl border border-dashed border-[color:var(--border)] p-4 text-center text-sm text-[color:var(--muted)]">{campaign ? 'No NPCs on the campaign page yet.' : 'No NPCs yet.'}</p>}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => void onDragEnd(e)}>
         <SortableContext items={shown.map((c) => c.id)} strategy={verticalListSortingStrategy}>
           <ul className="flex flex-col gap-3">

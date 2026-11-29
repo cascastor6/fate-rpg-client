@@ -180,3 +180,18 @@ describe('ladder', () => {
     expect(ladderLabel(5)).toBe('Superb (+5)')
   })
 })
+
+describe('campaign page layout', () => {
+  it('is a valid campaign sheet', async () => {
+    const { buildCampaign } = await import('./templates.ts')
+    const c = buildCampaign()
+    expect(c.kind).toBe('campaign')
+    const sections = new Set(c.sections.map((s) => s.id))
+    for (const b of c.blocks) {
+      expect(sections.has(b.section)).toBe(true)
+      const { value, props, type } = logicalToRowFields(b)
+      expect(blockProblem(type, value, props)).toBeNull()
+    }
+    expect(c.blocks.filter((b) => b.type === 'aspect').map((b) => b.label)).toEqual(['Current issue', 'Impending issue', 'Setting aspect', 'Setting aspect'])
+  })
+})

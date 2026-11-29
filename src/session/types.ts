@@ -46,7 +46,7 @@ export type Spotlight =
       label: string
       text: string
       free_invokes?: number
-      character_kind: 'pc' | 'npc'
+      character_kind: 'pc' | 'npc' | 'campaign'
       owner_id?: string
       /** omitted for hidden NPCs */
       character_name?: string

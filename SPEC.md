@@ -142,7 +142,7 @@ create index on session_members (user_id);
 create table characters (
   id                 uuid primary key default gen_random_uuid(),
   session_id         uuid not null references sessions(id) on delete cascade,
-  kind               text not null default 'pc' check (kind in ('pc','npc','template')),  -- 'template' added in 0006 (§5.7)
+  kind               text not null default 'pc' check (kind in ('pc','npc','template','campaign')),  -- 'template' added in 0006 (§5.7), 'campaign' in 0008 (§8.4)
   owner_id           uuid references auth.users(id) on delete set null,  -- PCs: the player; NPCs: null (owned by the GM role)
   name               text not null default 'Unnamed' check (char_length(name) <= 80),
   template           text not null check (template in ('core','accelerated','condensed','blank','npc')),
@@ -715,6 +715,22 @@ Layout:
 - NPC rolls: skill rolls follow the open/closed setting and log as "GM · Thug: +1 Fight +2 = Good (+3)", in the GM's colour.
 
 ---
+
+### 8.4 Campaign tab
+- **Who sees it:** a tab every member sees. Players have it next to My sheet / Table / Scene at `/s/:id/campaign`. The GM has it as the third GM-screen tab, at `/s/:id/gm/campaign`, keeping the toolbar.
+- **Campaign page:** a single sheet per session with `characters.kind = 'campaign'` (migration `0008_campaign.sql`; at most one per session, enforced by a unique partial index).
+  - The GM creates it once with **Set up the campaign page**. It starts with:
+    - **Campaign aspects:** Current issue, Impending issue
+    - **Setting:** two setting aspects
+    - **Notes**
+  - The GM edits it like any sheet: tap to edit, **Edit layout** for sections and blocks of every type, and Sheet tools for export/import. It can't be deleted from Sheet tools or saved as a template.
+  - `visible_to_players` is always true (forced by `characters_guard`), so every member can read it. Only the GM can edit it, through the existing RLS.
+  - Nothing on it can be rolled (`roll_dice` refuses).
+  - The GM can spotlight its aspects, and the player pop-up reads "Campaign · Current issue".
+- **People:** NPCs that matter across scenes.
+  - The GM sees the NPC roster limited to NPCs shown to players. **+ New NPC** here creates one already shown, and **Show an existing NPC here…** shows a hidden one. Hiding an NPC removes it from the page; it stays in Scenes & NPCs.
+  - Players see read-only cards (name, filled aspects, a link to the full sheet).
+  - The players' Table tab no longer lists NPCs; it points to the Campaign tab.
 
 ## 9. Mobile and PWA
 

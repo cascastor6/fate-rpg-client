@@ -18,6 +18,7 @@ export default function GmLayout() {
         <nav className="mx-auto flex max-w-screen-xl px-2" aria-label="GM views">
           <NavLink end to={`/s/${session.id}/gm`} className={tab}>Players</NavLink>
           <NavLink to={`/s/${session.id}/gm/scenes`} className={tab}>Scenes &amp; NPCs</NavLink>
+          <NavLink to={`/s/${session.id}/gm/campaign`} className={tab}>Campaign</NavLink>
         </nav>
       </div>
       <GmToolbar />

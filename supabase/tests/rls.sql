@@ -224,6 +224,29 @@ select set_config('request.jwt.claims', :B, false); set role authenticated;
 select t_ok((select count(*) from characters where id = :'tpl') = 0, 'other session cannot see the template');
 reset role;
 
+-- Campaign page (0008)
+select set_config('request.jwt.claims', :A1, false); set role authenticated;
+select t_err($$select public.create_character('$$ || :'sa' || $$', '{"kind":"campaign","name":"x","sections":[],"blocks":[]}')$$, 'not_gm', 'player cannot create the campaign page');
+reset role;
+select set_config('request.jwt.claims', :GM, false); set role authenticated;
+select public.create_character(:'sa', '{"kind":"campaign","name":"Campaign","template":"blank",
+  "sections":[{"id":"s_campaign","title":"Campaign aspects"}],
+  "blocks":[{"id":"b_camp000001","type":"aspect","label":"Current issue","value":"The Order is Breaking","section":"s_campaign"}]}'::jsonb) as camp \gset
+select t_ok((select visible_to_players from characters where id = :'camp'), 'campaign page is created visible to players');
+select t_err($$select public.create_character('$$ || :'sa' || $$', '{"kind":"campaign","name":"y","sections":[],"blocks":[]}')$$, 'invalid_input', 'only one campaign page per session');
+update characters set visible_to_players = false where id = :'camp';
+select t_ok((select visible_to_players from characters where id = :'camp'), 'campaign page cannot be hidden');
+select t_err($$select public.roll_dice('$$ || :'sa' || $$', '$$ || :'camp' || $$')$$, 'not_allowed', 'nothing to roll on the campaign page');
+select t_ok((public.set_spotlight(:'sa', :'camp', 'b_camp000001')) ->> 'character_kind' = 'campaign', 'GM can spotlight a campaign aspect');
+reset role;
+select set_config('request.jwt.claims', :A1, false); set role authenticated;
+select t_ok((select count(*) from sheet_blocks where character_id = :'camp') = 1, 'players can read the campaign page');
+select t_ok(t_rows($$update public.sheet_blocks set value = '"pwned"' where character_id = '$$ || :'camp' || $$'$$) = 0, 'players cannot edit the campaign page');
+reset role;
+select set_config('request.jwt.claims', :B, false); set role authenticated;
+select t_ok((select count(*) from characters where id = :'camp') = 0, 'other sessions cannot see the campaign page');
+reset role;
+
 -- Deleting characters and sessions
 select set_config('request.jwt.claims', :A2, false); set role authenticated;
 select t_ok(t_rows($$delete from public.characters where id = '$$ || :'c1' || $$'$$) = 0, 'a player cannot delete another player''s character');

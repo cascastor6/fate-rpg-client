@@ -13,6 +13,7 @@ const NewCharacterPage = lazy(() => import('./pages/NewCharacterPage.tsx'))
 const SheetPage = lazy(() => import('./pages/SheetPage.tsx'))
 const TablePage = lazy(() => import('./pages/TablePage.tsx'))
 const ScenePage = lazy(() => import('./pages/ScenePage.tsx'))
+const CampaignPage = lazy(() => import('./pages/CampaignPage.tsx'))
 const GmLayout = lazy(() => import('./gm/GmLayout.tsx'))
 const PlayersTab = lazy(() => import('./gm/PlayersTab.tsx'))
 const ScenesTab = lazy(() => import('./gm/ScenesTab.tsx'))
@@ -33,9 +34,11 @@ export default function App() {
             <Route path="c/:characterId" element={<SheetPage />} />
             <Route path="table" element={<TablePage />} />
             <Route path="scene" element={<ScenePage />} />
+            <Route path="campaign" element={<CampaignPage />} />
             <Route path="gm" element={<GmOnly><GmLayout /></GmOnly>}>
               <Route index element={<PlayersTab />} />
               <Route path="scenes" element={<ScenesTab />} />
+              <Route path="campaign" element={<CampaignPage embedded />} />
             </Route>
           </Route>
           <Route path="*" element={<NotFound />} />

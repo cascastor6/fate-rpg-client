@@ -20,7 +20,7 @@ export function RollDialog() {
 function Dialog({ initialCharacter, onClose }: { initialCharacter?: string; onClose: () => void }) {
   const { isGm, uid, characters, session } = useSession()
   const { store } = useDice()
-  const rollable = characters.filter((c) => (isGm ? c.kind !== 'template' : c.kind === 'pc' && c.owner_id === uid))
+  const rollable = characters.filter((c) => (isGm ? c.kind === 'pc' || c.kind === 'npc' : c.kind === 'pc' && c.owner_id === uid))
   const [characterId, setCharacterId] = useState<string | undefined>(
     initialCharacter && rollable.some((c) => c.id === initialCharacter) ? initialCharacter : rollable[0]?.id,
   )
