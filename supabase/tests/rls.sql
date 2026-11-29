@@ -106,7 +106,10 @@ select t_ok(t_rows($$update public.session_members set color = 'pink' where user
 select t_ok(t_rows($$update public.session_members set color = 'pink' where user_id <> auth.uid()$$) = 0, 'player cannot change another member''s colour');
 select t_err($$update public.session_members set role = 'gm' where user_id = auth.uid()$$, 'permission denied', 'player cannot promote self');
 select t_err($$select public.roll_dice('$$ || :'sa' || $$', p_hidden => true)$$, 'not_gm', 'player hidden roll refused');
-select t_err($$select public.set_spotlight('$$ || :'sa' || $$', '$$ || :'c1' || $$', 'b_hc00000001')$$, 'not_gm', 'player set_spotlight refused');
+select t_ok((public.set_spotlight(:'sa', :'c1', 'b_fight00001')) ->> 'by_role' = 'player', 'a player can spotlight a row on a sheet they can see');
+select t_ok((select spotlight ->> 'text' from sessions where id = :'sa') = 'Fight +4', 'skill rows read like "Fight +4"');
+select t_ok((public.set_spotlight(:'sa', :'c1', 'b_phys000001')) ->> 'text' = 'Physical: 1 of 2 boxes ticked', 'stress rows read like "Physical: 1 of 2 boxes ticked"');
+select t_ok(public.set_spotlight(:'sa') is null, 'a player can clear their own highlight');
 select t_err($$select public.adjust_gm_pool('$$ || :'sa' || $$', 1)$$, 'not_gm', 'player cannot change GM pool');
 select t_err($$insert into public.scenes(session_id,name) values ('$$ || :'sa' || $$','evil')$$, 'row-level security', 'player cannot create scenes');
 select t_ok((select count(*) from scenes where session_id = :'sa') = 1, 'player sees the active scene (Scene 1)');
@@ -145,8 +148,7 @@ insert into scene_aspects(scene_id, zone_id, text) values (:'prep', :'zone', 'Sl
 insert into scene_tokens(scene_id, character_id, label, x, y) values (:'prep', :'npc', 'Thug', 200, 150);
 select t_ok((select count(*) from session_events where kind = 'scene_aspect_added') = 0, 'aspect in a prep scene emits no toast event');
 select t_err($$select public.set_spotlight('$$ || :'sa' || $$', p_scene_aspect_id => '$$ || :'zasp' || $$')$$, 'invalid_spotlight', 'cannot spotlight an aspect in a non-active scene');
-select t_err($$select public.set_spotlight('$$ || :'sb' || $$', '$$ || :'c1' || $$', 'b_hc00000001')$$, 'not_gm', 'GM A cannot spotlight in session B');
-select t_err($$select public.set_spotlight('$$ || :'sa' || $$', '$$ || :'c1' || $$', 'b_phys000001')$$, 'invalid_spotlight', 'cannot spotlight a stress block');
+select t_err($$select public.set_spotlight('$$ || :'sb' || $$', '$$ || :'c1' || $$', 'b_hc00000001')$$, 'not_member', 'GM A cannot spotlight in session B');
 select t_ok((public.set_spotlight(:'sa', :'c1', 'b_hc00000001')) ->> 'text' = 'Knight Errant', 'GM spotlights A1 high concept');
 select public.duplicate_scene(:'prep') is not null as dup;
 select t_ok((select count(*) from scene_aspects a join scenes s on s.id = a.scene_id where s.name = 'Docks (prep) (copy)' and a.zone_id is not null) = 1, 'duplicate_scene copies zone aspects');
@@ -168,6 +170,9 @@ select t_ok((select count(*) from session_events where kind = 'hidden_roll' and 
 select t_ok((select payload ? 'total' or payload ? 'faces' from session_events where kind = 'hidden_roll') = false, 'hidden_roll event has no result');
 select t_ok((select spotlight->>'text' from sessions where id = :'sa') = 'Knight Errant', 'player sees spotlight');
 select t_err($$select public.reveal_roll('$$ || :'hidden_roll' || $$')$$, 'not_gm', 'player cannot reveal');
+select t_err($$select public.set_spotlight('$$ || :'sa' || $$')$$, 'not_gm', 'a player cannot clear the GM''s highlight');
+select t_err($$select public.set_spotlight('$$ || :'sa' || $$', '$$ || :'npc' || $$', 'b_npca000001')$$, 'invalid_spotlight', 'a player cannot spotlight a hidden NPC');
+select t_err($$select public.set_spotlight('$$ || :'sa' || $$', p_scene_aspect_id => '$$ || :'zasp' || $$')$$, 'not_gm', 'scene aspects stay GM-only');
 select t_ok(public.claim_gm('nope not the code') is null, 'claim_gm unknown code returns null');
 select t_ok((select role from session_members where user_id = auth.uid() and session_id = :'sa') = 'player', 'failed claim grants nothing');
 reset role;

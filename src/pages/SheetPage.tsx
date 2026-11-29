@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useDice } from '../dice/useDice.ts'
-import { useSpotlight } from '../gm/spotlight.ts'
+import { canSpotlightBlock, useSpotlight } from '../gm/spotlight.ts'
 import { overlays } from '../ui/overlays.ts'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { friendlyError } from '../lib/errors.ts'
@@ -190,10 +190,11 @@ export function SheetPage({ characterId, embedded = false, extra }: { characterI
             canRoll={canEdit && !isTemplate && !isCampaign}
             send={enqueue}
             onRoll={onRoll}
-            spot={isGm && !isTemplate ? {
+            spot={!isTemplate ? {
               isLit: (b) => spotlight.isBlockLit(c.id, b.id),
               toggle: (b) => void spotlight.toggleBlock(c.id, b.id),
-              color: colorOf(members.find((m) => m.user_id === uid)?.color).fill,
+              canSpot: canSpotlightBlock,
+              color: colorOf(members.find((m) => m.user_id === (spotlight.current?.by ?? uid))?.color).fill,
             } : undefined}
           />
         )}

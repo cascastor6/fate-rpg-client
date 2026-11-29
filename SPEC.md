@@ -627,27 +627,28 @@ The GM screen has two tabs: **Players** and **Scenes & NPCs**. The toolbar is sh
 - **Members panel**: invite link, members and roles, kick, assign character, change GM code (new code twice → `change_gm_code`).
 - **Active scene strip**: a compact read-only list of the active scene's aspects with free-invoke −/+, so the GM doesn't have to switch tabs mid-fight.
 
-### 8.2 Spotlight: highlighting an aspect or consequence
-- **GM**: on Players-tab cards, NPC cards and the active scene (narrative list or zone cards), **tapping an aspect or a filled consequence toggles the spotlight**. On cards, editing moves to the pencil or a long-press. A full sheet has a spotlight icon button instead. There is one highlight at a time; tapping another moves it, and tapping it again clears it. A "Clear highlight" chip shows in the toolbar. Empty aspects and consequences can't be highlighted.
+### 8.2 Spotlight: highlighting a row for everyone
+- **Anyone, GM or player**: every row of a sheet you can see (your own, other PCs, the campaign page, NPCs shown to players) has a **★ button** that highlights it for everyone. That's every block type except separators and images; empty aspects, consequences and text can't be highlighted. The pop-up text is built by `set_spotlight`: "Fight +3", "Physical: 1 of 2 boxes ticked", "Ammo: 4/6", "Rope — climbing ×2".
+- **GM extras**: on Players-tab cards, NPC cards and the active scene (narrative list or zone cards), tapping an aspect or a filled consequence toggles the spotlight; on cards, editing moves to the pencil or a long-press. Scene aspects are GM-only. A "Clear highlight" chip shows in the toolbar.
+- There is one highlight at a time; tapping another moves it, and tapping it again clears it. A player can clear only a highlight they set; the GM can clear anyone's. Pressing a row someone else lit re-highlights it as yours. Templates are never highlighted.
 - **Data**: `sessions.spotlight` via `set_spotlight`, delivered through the `sessions` realtime subscription.
   ```json
-  { "kind": "block", "character_id": "8c1e…", "block_id": "b_7f3mqp0ze2", "set_at": "2026-11-25T20:14:03Z", "by": "a91f…" }
+  { "kind": "block", "character_id": "8c1e…", "block_id": "b_7f3mqp0ze2", "block_type": "skill", "text": "Fight +3", "set_at": "2026-11-25T20:14:03Z", "by": "a91f…", "by_name": "Bea", "by_role": "player" }
   { "kind": "scene_aspect", "scene_aspect_id": "3d0a…", "set_at": "2026-11-25T20:15:40Z", "by": "a91f…" }
   ```
   - A spotlight on a hidden NPC's aspect is allowed. Players' pop-ups then show only the aspect text with "An NPC", because they can't read that sheet. `set_spotlight` copies the text into the payload as `text` for that case.
-- **Players: a pop-up**, not scrolling:
-  - A dimmed backdrop and a centred card ringed in the GM's colour.
-  - The header "★ The GM highlights".
+- **Everyone except whoever set it: a pop-up**, not scrolling:
+  - A dimmed backdrop and a centred card ringed in the colour of whoever set it.
+  - The header "★ The GM highlights" or "★ Bea highlights".
   - The text in large type.
-  - A subtitle: "Bea's mild consequence", "Your high concept", "Scene aspect · The Bar", or "An NPC", plus free invokes.
+  - A subtitle: "Bea's mild consequence", "Your high concept", "Aldric's sheet", "Campaign · Current issue", "Scene aspect · The Bar", or "An NPC", plus free invokes.
   - Behaviour:
-    - It closes on tap or OK, or after 8 s. A dismissed highlight (by `set_at`, in localStorage) doesn't pop up again on that device.
-    - If the GM moves the highlight, the pop-up switches to the new item. If it's cleared, the pop-up closes.
-    - It waits for an open bottom sheet or big result view to close first, and never steals focus.
-    - Late joiners see a still-active highlight once.
+    - **A highlight lasts 3 seconds**, timed on each device from when it arrives (so clock drift doesn't matter): the pop-up and the ring both go away after 3 s, or sooner on tap / OK. Pressing ★ again re-highlights.
+    - If the highlight moves, the pop-up switches to the new item. If it's cleared, the pop-up closes.
+    - It waits for an open bottom sheet or big result view to close first (still within the 3 s), and never steals focus.
     - A short vibration plays when the item is your own.
-    - Highlights older than 10 minutes are ignored.
-- **GM devices**: no pop-up. The highlighted item gets a ring in the GM's colour.
+    - A highlight already set when a device loads the session doesn't show there (it would be nearly over anyway).
+- **The person who set it**: no pop-up. On every device the highlighted row gets a ring in the setter's colour for the same 3 s.
 
 ### 8.3 Scenes & NPCs tab
 Layout:

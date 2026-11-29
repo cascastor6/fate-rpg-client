@@ -42,7 +42,7 @@ export type Spotlight =
       kind: 'block'
       character_id: string
       block_id: string
-      block_type: 'aspect' | 'consequence'
+      block_type: string
       label: string
       text: string
       free_invokes?: number
@@ -52,6 +52,8 @@ export type Spotlight =
       character_name?: string
       set_at: string
       by: string
+      by_name?: string
+      by_role?: 'gm' | 'player'
     }
   | {
       kind: 'scene_aspect'
@@ -61,4 +63,6 @@ export type Spotlight =
       zone_title?: string
       set_at: string
       by: string
+      by_name?: string
+      by_role?: 'gm' | 'player'
     }

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { activeSpotlight } from '../gm/spotlight.ts'
+import { useActiveSpotlight } from '../gm/spotlight.ts'
 import { NarrativeScene } from '../scenes/NarrativeScene.tsx'
 import { useScenes } from '../scenes/store.ts'
 import { ZonesBoard } from '../scenes/ZonesBoard.tsx'
@@ -19,7 +19,7 @@ export default function ScenePage() {
   useEffect(() => { if (activeId) void store.loadScene(activeId) }, [store, activeId])
 
   const c = activeId ? contents[activeId] : undefined
-  const lit = activeSpotlight(session.spotlight)
+  const lit = useActiveSpotlight()
   return (
     <>
       <SessionHeader tabs />
