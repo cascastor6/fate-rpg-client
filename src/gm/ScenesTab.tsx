@@ -24,7 +24,6 @@ export default function ScenesTab() {
   const selectedId = params.get('scene') ?? session.active_scene_id ?? scenes[0]?.id ?? null
   const scene = scenes.find((s) => s.id === selectedId) ?? scenes[0] ?? null
   const select = (id: string) => setParams({ scene: id }, { replace: true })
-  const boardScene = scene?.kind === 'zones' ? scene : null
 
   if (!loaded) return <div className="flex justify-center py-10"><Spinner className="size-6" /></div>
 
@@ -37,7 +36,7 @@ export default function ScenesTab() {
       <main id="main" tabIndex={-1} className="mx-auto grid max-w-[110rem] grid-cols-[15rem_minmax(0,1fr)_22rem] items-start gap-4 px-4 pb-28">
         <SceneList selected={scene?.id ?? null} onSelect={select} />
         <section aria-label="Scene editor">{editor}</section>
-        <aside className="max-h-[calc(100dvh-10rem)] overflow-y-auto pr-1"><NpcRoster boardScene={boardScene} /></aside>
+        <aside className="max-h-[calc(100dvh-10rem)] overflow-y-auto pr-1"><NpcRoster key={scene?.id} scene={scene} /></aside>
       </main>
     )
   }
@@ -67,7 +66,7 @@ export default function ScenesTab() {
           {editor}
         </>
       ) : (
-        <NpcRoster boardScene={boardScene} />
+        <NpcRoster key={scene?.id} scene={scene} />
       )}
     </main>
   )

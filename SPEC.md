@@ -149,6 +149,7 @@ create table characters (
   fate_points        int  not null default 3 check (fate_points >= 0),
   refresh            int  not null default 3 check (refresh >= 0),
   visible_to_players boolean not null default false,  -- NPCs only; PCs are always visible to members
+  scene_id           uuid references scenes on delete cascade,  -- NPCs only: its scene; null = a campaign NPC (0010)
   position           double precision not null default 0,  -- NPC roster order
   version            bigint not null default 1,
   created_at         timestamptz not null default now(),
@@ -699,9 +700,14 @@ Layout:
   - **Zones**: the same board at Fit zoom, with pinch/zoom and pan, but nothing draggable.
 - No active scene → the empty state "The GM hasn't shared a scene yet."
 - When the GM switches the active scene, players' Scene tab swaps to it live, refetched on the `sessions` update and the `visibility_changed` event.
+- Below the scene, **People here** lists that scene's NPCs the GM has shown, as read-only cards.
 
-#### 8.3.5 NPC roster
+#### 8.3.5 NPC roster (per scene)
 - NPCs are `characters` with `kind = 'npc'`, owned by the GM role (`owner_id` null), using the **NPC template**: name, aspects, and one or two blank, fillable skills.
+- **Each NPC belongs to one scene, or to the campaign** (`characters.scene_id`, migration `0010_scene_npcs.sql`; null = a campaign NPC). The roster beside the scene editor, headed "NPCs in ‹scene›", lists only that scene's NPCs; **+ New NPC** creates one in that scene. Campaign NPCs are not listed beside scenes and don't appear in them automatically.
+  - **Import from campaign…** copies a campaign NPC (whole sheet, and its shown/hidden state) into the open scene. The copy is the scene's own: its stress and notes don't change the campaign NPC.
+  - Deleting a scene deletes its NPCs (`on delete cascade`); the confirmation says how many. Only NPCs can have a scene, and only one of the same session (`characters_guard`); only the GM can set it.
+  - The board's token picker offers the PCs and that scene's NPCs.
 - **NPC card** (compact, edited in place):
   - The name field.
   - Aspects: tap to edit, tap to spotlight via the star icon. **+ Aspect** adds another.
@@ -712,26 +718,20 @@ Layout:
   - Search by name.
   - **Show to players** toggle (`visible_to_players`, default off) with an eye icon.
   - **Add to scene** places a token on the open zones scene.
-- Visible NPCs appear read-only in players' **Table** tab (§9.1). Hidden NPCs are invisible to players at the database level (§4.3). Their tokens still show the token's own label, which the GM controls.
+- Shown scene NPCs appear read-only on players' **Scene** tab while that scene is live; shown campaign NPCs on the **Campaign** tab. Hidden NPCs are invisible to players at the database level (§4.3). Their tokens still show the token's own label, which the GM controls.
 - NPC rolls: skill rolls follow the open/closed setting and log as "GM · Thug: +1 Fight +2 = Good (+3)", in the GM's colour.
 
 ---
 
 ### 8.4 Campaign tab
 - **Who sees it:** a tab every member sees. Players have it next to My sheet / Table / Scene at `/s/:id/campaign`. The GM has it as the third GM-screen tab, at `/s/:id/gm/campaign`, keeping the toolbar.
-- **Campaign page:** a single sheet per session with `characters.kind = 'campaign'` (migration `0008_campaign.sql`; at most one per session, enforced by a unique partial index).
-  - The GM creates it once with **Set up the campaign page**. It starts with:
-    - **Campaign aspects:** Current issue, Impending issue
-    - **Setting:** two setting aspects
-    - **Notes**
-  - The GM edits it like any sheet: tap to edit, **Edit layout** for sections and blocks of every type, and Sheet tools for export/import. It can't be deleted from Sheet tools or saved as a template.
-  - `visible_to_players` is always true (forced by `characters_guard`), so every member can read it. Only the GM can edit it, through the existing RLS.
-  - Nothing on it can be rolled (`roll_dice` refuses).
-  - The GM can spotlight its aspects, and the player pop-up reads "Campaign · Current issue".
-- **People:** NPCs that matter across scenes.
-  - The GM sees the NPC roster limited to NPCs shown to players. **+ New NPC** here creates one already shown, and **Show an existing NPC here…** shows a hidden one. Hiding an NPC removes it from the page; it stays in Scenes & NPCs.
-  - Players see read-only cards (name, filled aspects, a link to the full sheet).
-  - The players' Table tab no longer lists NPCs; it points to the Campaign tab.
+- **A blank board of cards.** The page starts empty; the GM adds cards with **+ Add card** and drags them (⠿) into any order. Desktop shows two columns, phones one. Two kinds of card share one ordered list (by `position`):
+  - **Free-form cards**: each is a section of the session's single campaign sheet (`characters.kind = 'campaign'`, migration `0008_campaign.sql`; at most one per session, created with the first card). Presets: Blank card, Campaign aspects (current / impending issue), Place or faction (two aspects + notes), Character card (aspects and a skill, no dice), Notes.
+    - The title is tapped to rename. Blocks are tapped to edit; **+ Aspect**, **+ Skill**, **+ Text** and **+ More…** (any block type: gear, stress, counters, images…) add to the card. The ⋯ menu has Rename, Add a block, Remove blocks (× per row), Reorder blocks (the full layout editor at `/s/:id/c/:campaignId`) and Delete card.
+    - `visible_to_players` is always true (forced by `characters_guard`); only the GM can edit (RLS). Players don't see empty rows. Nothing on it rolls (`roll_dice` refuses).
+  - **NPC cards**: campaign NPCs (`scene_id` null), the same cards as in Scenes & NPCs: rollable skills, 👁 Shown / ◌ Hidden, full sheet. **+ Add card → NPC** creates one already shown. Players see shown ones as read-only cards (name, aspects, skills, full sheet link). To use one in a scene, **Import from campaign…** in that scene's roster (§8.3.5).
+- Anyone can spotlight a row on a card (§8.2); the pop-up reads "Campaign · Current issue".
+- The players' Table tab doesn't list NPCs; it points to the Campaign and Scene tabs.
 
 ## 9. Mobile and PWA
 

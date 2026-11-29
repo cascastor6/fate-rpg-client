@@ -50,7 +50,7 @@ export default function TablePage() {
         </Card>
         {npcs.length > 0 && (
           <p className="px-1 text-sm text-[color:var(--muted)]">
-            NPCs the GM has shown are on the <Link to={`/s/${session.id}/campaign`} className="underline underline-offset-4">Campaign</Link> tab.
+            NPCs the GM has shown are on the <Link to={`/s/${session.id}/campaign`} className="underline underline-offset-4">Campaign</Link> tab, or on the Scene tab for the scene they’re in.
           </p>
         )}
       </main>

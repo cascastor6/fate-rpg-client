@@ -11,7 +11,7 @@ function dataFrom(template: Parameters<typeof buildTemplate>[0]): SheetData {
   const rows = sheetToRows(sheet, 'c1')
   return {
     character: { id: 'c1', session_id: 's', kind: 'pc', owner_id: 'u', name: 'Aldric', template, fate_points: 3, refresh: 3,
-      visible_to_players: false, position: 0, version: 1 },
+      visible_to_players: false, scene_id: null, position: 0, version: 1 },
     sections: rows.sections,
     blocks: rows.blocks,
   }

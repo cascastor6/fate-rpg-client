@@ -252,6 +252,21 @@ select set_config('request.jwt.claims', :B, false); set role authenticated;
 select t_ok((select count(*) from characters where id = :'camp') = 0, 'other sessions cannot see the campaign page');
 reset role;
 
+-- Scene NPCs (0010): an NPC belongs to one scene or the campaign
+insert into scenes(session_id, name) values (:'sb', 'B scene') returning id as bscene \gset
+insert into scenes(session_id, name) values (:'sa', 'Ambush') returning id as ambush \gset
+select set_config('request.jwt.claims', :GM, false); set role authenticated;
+select public.create_character(:'sa', '{"kind":"npc","name":"Ambusher","sections":[],"blocks":[]}'::jsonb) as amb \gset
+select t_ok(t_rows($$update public.characters set scene_id = '$$ || :'ambush' || $$' where id = '$$ || :'amb' || $$'$$) = 1, 'GM puts an NPC in a scene');
+select t_err($$update public.characters set scene_id = '$$ || :'bscene' || $$' where id = '$$ || :'amb' || $$'$$, 'invalid_input', 'not a scene of another session');
+select t_err($$update public.characters set scene_id = '$$ || :'ambush' || $$' where id = '$$ || :'c1' || $$'$$, 'characters_scene_only_npcs', 'only NPCs can belong to a scene');
+reset role;
+select set_config('request.jwt.claims', :A1, false); set role authenticated;
+select t_ok((select scene_id from characters where id = :'amb') = :'ambush'::uuid or not exists (select 1 from characters where id = :'amb'), 'players read scene_id like any column');
+reset role;
+delete from scenes where id = :'ambush';
+select t_ok((select count(*) from characters where id = :'amb') = 0, 'deleting a scene deletes its NPCs');
+
 -- Deleting characters and sessions
 select set_config('request.jwt.claims', :A2, false); set role authenticated;
 select t_ok(t_rows($$delete from public.characters where id = '$$ || :'c1' || $$'$$) = 0, 'a player cannot delete another player''s character');

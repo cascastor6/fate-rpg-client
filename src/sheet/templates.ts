@@ -114,22 +114,3 @@ export function buildTemplate(template: TemplateId, name: string): SheetJson {
       }
   }
 }
-
-/** The campaign page's starting layout (SPEC §8.4). */
-export function buildCampaign(): SheetJson {
-  return {
-    format: 'fate-table-sheet', version: 1, kind: 'campaign', name: 'Campaign', template: 'blank', fate_points: 0, refresh: 0,
-    sections: [
-      { id: 's_issues', title: 'Campaign aspects' },
-      { id: 's_setting', title: 'Setting' },
-      { id: 's_notes', title: 'Notes' },
-    ],
-    blocks: [
-      { id: newBlockId(), type: 'aspect', label: 'Current issue', value: '', section: 's_issues', role: 'other', hint: 'A problem the characters face now' },
-      { id: newBlockId(), type: 'aspect', label: 'Impending issue', value: '', section: 's_issues', role: 'other', hint: 'A threat on the horizon' },
-      { id: newBlockId(), type: 'aspect', label: 'Setting aspect', value: '', section: 's_setting', role: 'other' },
-      { id: newBlockId(), type: 'aspect', label: 'Setting aspect', value: '', section: 's_setting', role: 'other' },
-      { id: newBlockId(), type: 'text', label: 'Notes', value: '', section: 's_notes', multiline: true, hint: 'Places, factions, threads…' },
-    ],
-  }
-}
