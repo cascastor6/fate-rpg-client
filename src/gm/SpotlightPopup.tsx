@@ -6,7 +6,8 @@ import { spotlightHeader, useActiveSpotlight, spotlightSubtitle } from './spotli
 
 /**
  * Pop-up for a highlight (SPEC §8.2), shown to everyone but whoever set it: no scrolling,
- * never steals focus, lasts 3 s (or until tapped), then it's over everywhere.
+ * never steals focus, lasts 5 s or until interrupted: a tap anywhere, any key,
+ * a new highlight, or it being cleared.
  */
 export function SpotlightPopup() {
   const { uid, members } = useSession()
@@ -15,6 +16,14 @@ export function SpotlightPopup() {
   const [dismissed, setDismissed] = useState<string | null>(null)
   const show = !!s && s.by !== uid && dismissed !== s.set_at && !covered
   const dismiss = () => { if (s) setDismissed(s.set_at) }
+
+  // Any key interrupts it too (taps are caught by the full-screen backdrop).
+  useEffect(() => {
+    if (!show || !s) return
+    const onKey = () => setDismissed(s.set_at)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [show, s])
 
   useEffect(() => {
     if (show && s?.kind === 'block' && s.character_kind === 'pc' && s.owner_id === uid) navigator.vibrate?.([20, 30, 20])

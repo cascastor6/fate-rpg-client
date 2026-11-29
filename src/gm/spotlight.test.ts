@@ -15,14 +15,14 @@ describe('spotlight', () => {
     expect(spotlightSubtitle(block({ character_kind: 'npc', owner_id: undefined, character_name: undefined }), 'u2')).toBe('An NPC')
     expect(spotlightSubtitle({ kind: 'scene_aspect', scene_aspect_id: 'a', text: 'On Fire', zone_title: 'Warehouse', set_at: '', by: '' }, 'u')).toBe('Scene aspect · Warehouse')
   })
-  it('ignores missing highlights and ones already there on load; live ones last 3 s', () => {
+  it('ignores missing highlights and ones already there on load; live ones last 5 s', () => {
     expect(activeSpotlight(null, 's0')).toBeNull()
     const now = Date.parse('2026-11-25T12:00:00Z')
     expect(activeSpotlight(block({ set_at: '2026-11-25T11:59:59Z' }), 's1', now)).toBeNull() // on load
     const live = block({ set_at: '2026-11-25T12:00:05Z' })                                  // drifted clock
     expect(activeSpotlight(live, 's1', now)).not.toBeNull()
-    expect(activeSpotlight(live, 's1', now + 2900)).not.toBeNull()
-    expect(activeSpotlight(live, 's1', now + 3000)).toBeNull()
+    expect(activeSpotlight(live, 's1', now + 4900)).not.toBeNull()
+    expect(activeSpotlight(live, 's1', now + 5000)).toBeNull()
   })
 })
 

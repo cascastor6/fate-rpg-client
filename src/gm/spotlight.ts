@@ -6,7 +6,7 @@ import type { Spotlight } from '../session/types.ts'
 import { toast } from '../ui/toast.tsx'
 
 /** A highlight shows for this long on each device, timed from when that device got it (SPEC §8.2). */
-export const SPOTLIGHT_SHOW_MS = 3000
+export const SPOTLIGHT_SHOW_MS = 5000
 
 /** set_at → when this device first saw it live (-Infinity: it was already there on load, so it's over). */
 const firstSeen = new Map<string, number>()
@@ -15,7 +15,7 @@ const loaded = new Set<string>()
 
 /**
  * The highlight if it's still showing on this device. The first value seen for a session (the row
- * as loaded) never shows: it was set before we arrived. Later ones show for 3 s from arrival, so
+ * as loaded) never shows: it was set before we arrived. Later ones show for 5 s from arrival, so
  * clock drift between devices doesn't matter.
  */
 export function activeSpotlight(raw: unknown, sessionId: string, now = Date.now()): Spotlight | null {
@@ -33,7 +33,7 @@ export function spotlightEndsAt(s: Spotlight): number {
   return (firstSeen.get(s.set_at) ?? -Infinity) + SPOTLIGHT_SHOW_MS
 }
 
-/** The live highlight, re-rendering when its 3 s are up. */
+/** The live highlight, re-rendering when its 5 s are up. */
 export function useActiveSpotlight(): Spotlight | null {
   const { session } = useSession()
   const [, tick] = useState(0)

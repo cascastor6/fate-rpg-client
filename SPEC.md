@@ -644,12 +644,12 @@ The GM screen has two tabs: **Players** and **Scenes & NPCs**. The toolbar is sh
   - The text in large type.
   - A subtitle: "Bea's mild consequence", "Your high concept", "Aldric's sheet", "Campaign · Current issue", "Scene aspect · The Bar", or "An NPC", plus free invokes.
   - Behaviour:
-    - **A highlight lasts 3 seconds**, timed on each device from when it arrives (so clock drift doesn't matter): the pop-up and the ring both go away after 3 s, or sooner on tap / OK. Pressing ★ again re-highlights.
+    - **A highlight lasts 5 seconds or until interrupted**, timed on each device from when it arrives (so clock drift doesn't matter). The pop-up closes sooner on a tap anywhere, OK, any key, a new highlight (which replaces it), or the highlight being cleared. The ring goes away after the 5 s or when cleared. Pressing ★ again re-highlights.
     - If the highlight moves, the pop-up switches to the new item. If it's cleared, the pop-up closes.
-    - It waits for an open bottom sheet or big result view to close first (still within the 3 s), and never steals focus.
+    - It waits for an open bottom sheet or big result view to close first (still within the 5 s), and never steals focus.
     - A short vibration plays when the item is your own.
     - A highlight already set when a device loads the session doesn't show there (it would be nearly over anyway).
-- **The person who set it**: no pop-up. On every device the highlighted row gets a ring in the setter's colour for the same 3 s.
+- **The person who set it**: no pop-up. On every device the highlighted row gets a ring in the setter's colour for the same 5 s.
 
 ### 8.3 Scenes & NPCs tab
 Layout:
